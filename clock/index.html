@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08121e">
+  <meta name="description" content="Five places. One moment. A configurable world clock with country flags and automatic daylight saving adjustments.">
+  <title>International clocks · FishyDIY</title>
+  <link rel="icon" href="assets/flags/us.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="page-head">
+    <div><a class="brand" href="/">FISHY<span>DIY</span></a><h1>International clocks<span class="live-dot" title="Live"></span></h1></div>
+    <button id="settings-button" type="button">Configure <kbd>Esc</kbd></button>
+  </header>
+  <main id="clocks" aria-label="World clocks"></main>
+  <footer><span>One moment. Around the world.</span><button id="fullscreen-button" type="button">Full screen <kbd>F</kbd></button></footer>
+  <p id="notice" role="status" class="notice" hidden></p>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="dialog-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2 id="settings-title">Clock settings</h2></div><button type="button" id="close-settings" aria-label="Cancel settings">✕</button></div>
+      <p class="muted">Choose a time zone and give each location a name. Flags follow the country automatically.</p>
+      <div id="location-fields"></div>
+      <button type="button" id="add-location" class="subtle">+ Add a location</button>
+      <fieldset class="preferences"><legend>Display</legend><label><input id="hour24" type="checkbox"> 24-hour time</label><label><input id="seconds" type="checkbox"> Show seconds</label><label class="reference">Compare dates with <select id="reference-zone" aria-label="Reference time zone"></select></label></fieldset>
+      <p id="settings-error" role="alert"></p>
+      <p class="muted small">Saved only in this browser. Time follows your device’s clock; daylight saving adjusts automatically.</p>
+      <div class="dialog-actions"><button id="reset-defaults" type="button" class="subtle">Restore defaults</button><div><button id="cancel-settings" type="button">Cancel</button><button type="submit" class="primary">Save clocks</button></div></div>
+    </form>
+  </dialog>
+  <datalist id="timezone-options"></datalist>
+  <noscript>Please enable JavaScript to display the live clocks.</noscript>
+</body>
+</html>

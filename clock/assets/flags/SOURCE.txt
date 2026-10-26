@@ -1,0 +1,3 @@
+flag-icons 7.3.2 by Panayiotis Lipiridis
+https://github.com/lipis/flag-icons
+MIT license; see LICENSE.txt. Converted from square SVG artwork.

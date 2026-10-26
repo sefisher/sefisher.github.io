@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {DEFAULTS,validate,clockInfo} from './core.mjs';
+import {COUNTRIES} from './zones.mjs';
+import {existsSync} from 'node:fs';
+test('default configuration validates and custom names are plain text',()=>{assert.deepEqual(validate(DEFAULTS),DEFAULTS);const c=structuredClone(DEFAULTS);c.cities[0].name='<img onerror=alert(1)>';assert.equal(validate(c).cities[0].name,c.cities[0].name);});
+test('reject invalid zones, empty names and out-of-range location counts',()=>{for(const patch of [{cities:[]},{cities:[{name:'',zone:'Etc/UTC'}]},{cities:[{name:'Paris',zone:'not-a-zone'}]},{reference:'invalid'}])assert.throws(()=>validate({...DEFAULTS,...patch}));});
+test('UK autumn transition repeats the hour with the correct offset',()=>{const before=clockInfo(new Date('2026-10-25T00:59:59Z'),'Europe/London','America/New_York');const after=clockInfo(new Date('2026-10-25T01:00:00Z'),'Europe/London','America/New_York');assert.equal(before.hour,'01');assert.equal(before.minute,'59');assert.equal(before.offset,'UTC+01:00');assert.equal(after.hour,'01');assert.equal(after.minute,'00');assert.equal(after.offset,'UTC');});
+test('US spring transition skips an hour automatically',()=>{const before=clockInfo(new Date('2026-03-08T06:59:59Z'),'America/New_York','America/New_York');const after=clockInfo(new Date('2026-03-08T07:00:00Z'),'America/New_York','America/New_York');assert.equal(before.hour,'01');assert.equal(after.hour,'03');assert.equal(after.offset,'UTC-04:00');});
+test('day comparison works across year boundaries and midnight uses 00',()=>{const p=clockInfo(new Date('2026-12-31T15:00:00Z'),'Asia/Tokyo','America/New_York');assert.equal(p.delta,1);assert.equal(p.hour,'00');assert.equal(p.minute,'00');assert.equal(clockInfo(new Date('2026-12-31T15:00:00Z'),'Asia/Tokyo','America/New_York',false).dayPeriod,'am');});
+test('Australian seasons change Canberra while Perth remains fixed',()=>{for(const [month,expected] of [['01','UTC+11:00'],['07','UTC+10:00']]){const d=new Date(`2026-${month}-15T00:00:00Z`);assert.equal(clockInfo(d,'Australia/Sydney','Etc/UTC').offset,expected);assert.equal(clockInfo(d,'Australia/Perth','Etc/UTC').offset,'UTC+08:00');}});
+test('all mapped flags exist, including country aliases',()=>{assert.equal(COUNTRIES['Canada/Eastern'],'CA');for(const code of new Set(Object.values(COUNTRIES)))assert.ok(existsSync(new URL(`assets/flags/${code.toLowerCase()}.png`,import.meta.url)),code);});
