@@ -1,4 +1,4 @@
-import {DEFAULTS,validate,validZone,clockInfo} from './core.mjs';
+import {DEFAULTS,validate,validZone,clockInfo} from './core.mjs?v=20261101';
 import {COUNTRIES,ZONES} from './zones.mjs';
 const $=s=>document.querySelector(s),key='fishydiy.world-clock.v1';
 let config=structuredClone(DEFAULTS),draft,rows=[];
@@ -18,7 +18,7 @@ function mount(){
     return {city,detail,hm,seconds,period};
   });tick();
 }
-function tick(){const date=new Date();for(const r of rows){const p=clockInfo(date,r.city.zone,config.reference,config.hour24);r.hm.textContent=`${p.hour}:${p.minute}`;r.seconds.textContent=config.seconds?`:${p.second}`:'';r.period.textContent=p.dayPeriod||'';r.period.hidden=!p.dayPeriod;r.detail.replaceChildren(document.createTextNode(`${p.dateLabel} · ${p.offset}`));if(p.delta)r.detail.append(make('span','day-delta',` · ${p.delta>0?'+':''}${p.delta} day${Math.abs(p.delta)>1?'s':''}`));}}
+function tick(){const date=new Date();for(const r of rows){const p=clockInfo(date,r.city.zone,config.reference,config.hour24);r.hm.textContent=`${p.hour}:${p.minute}`;r.seconds.textContent=config.seconds?`:${p.second}`:'';r.period.textContent=p.dayPeriod||'';r.period.hidden=!p.dayPeriod;const zone=make('abbr','zone-label',p.zoneLabel);zone.title=`${p.zoneName} (${r.city.zone})`;r.detail.replaceChildren(document.createTextNode(`${p.dateLabel} · `),zone,document.createTextNode(` · ${p.offset}`));if(p.delta)r.detail.append(make('span','day-delta',` · ${p.delta>0?'+':''}${p.delta} day${Math.abs(p.delta)>1?'s':''}`));}}
 function drawFields(){
   const fields=$('#location-fields');fields.replaceChildren();draft.cities.forEach((city,index)=>{
     const row=make('div','field-row'),nameLabel=make('label','',`Location ${index+1}`),name=make('input');name.value=city.name;name.maxLength=48;name.required=true;name.autocomplete='off';name.addEventListener('input',()=>city.name=name.value);nameLabel.append(name);
