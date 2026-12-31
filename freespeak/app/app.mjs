@@ -24,11 +24,14 @@ import {
 } from "./library.mjs?v=freespeak-mvp";
 import { readPdf } from "./pdf.mjs";
 import {
+  createSharedLibraryInHandle,
+  inspectFolderHandle,
   readSharedFolderFromFileList,
   readSharedFolderHandle,
   readVerifiedFileFromHandle,
+  writeBookFileToHandle,
   writeDeviceSnapshotToHandle
-} from "./shared-library.mjs?v=freespeak-mvp";
+} from "./shared-library.mjs?v=freespeak-mvp3";
 import { availableVoices, hasSystemVoice, speak, speech } from "./speech.mjs";
 import { skipBySeconds, speechChunks } from "./text.mjs";
 
@@ -55,6 +58,7 @@ const readVerseNumbers = byId("read-verse-numbers");
 const libraryButton = byId("library-button");
 const historyDialog = byId("history-dialog");
 const manageDialog = byId("book-manage-dialog");
+const setupDialog = byId("library-setup-dialog");
 const searchInput = byId("library-search");
 const sortSelect = byId("library-sort");
 
@@ -114,7 +118,14 @@ let managedBook;
 let sharedState = null; // { mode: 'handle'|'readonly', folderName, libraryId, rootHandle?, fileHandles?, fallbackFiles?, verifiedRemoteIds: Set }
 let syncTimer;
 let pendingHistoryPassage = null;
+let pendingNewFolderHandle = null;
+let localLibraryPrompted = false;
 let preferredVoiceValue = readPref(prefKeys.voice, "");
+
+const isIosDevice = typeof navigator !== "undefined" && (
+  /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+);
 
 function isEpub(bookOrFile) {
   const name = bookOrFile?.name || "";
@@ -205,6 +216,7 @@ function renderBookList(books) {
   byId("library-count").textContent = String(books.length);
   byId("recent").hidden = books.length === 0;
   byId("library-empty-filter").hidden = books.length === 0 || visible.length > 0;
+  byId("empty-library-card").hidden = books.length > 0 || (!sharedState && !localLibraryPrompted);
 
   // Continue reading card only appears once a book has reading activity.
   const mostRecent = [...books]
@@ -913,7 +925,23 @@ async function extractAndSaveFile(documentFile, { idOverride, progress, signal }
     openedAt: Date.now(),
     source: saved?.source || (sharedState?.verifiedRemoteIds.has(id) ? "shared" : "local")
   };
+  if (sharedState?.mode === "handle" && sharedState.rootHandle) {
+    try {
+      const writtenHandle = await writeBookFileToHandle(sharedState.rootHandle, {
+        id,
+        format: book.format,
+        file: documentFile
+      });
+      sharedState.verifiedRemoteIds.add(id);
+      sharedState.fileHandles?.set(id, writtenHandle);
+      book.source = "shared";
+      renderSharedBar();
+    } catch {
+      // Keep local copy playable even if writing to the shared folder fails.
+    }
+  }
   await saveBook(book, documentFile);
+  scheduleSharedWrite();
   return { book, extracted, firstPage, epub };
 }
 
@@ -1017,20 +1045,74 @@ async function applySharedFolderResult(result, mode, rootHandle = null) {
   libraryStatus.textContent = `Opened ${result.folderName} · ${result.fileEntries.length} shared ${result.fileEntries.length === 1 ? "book" : "books"}, ${result.snapshotCount} device ${result.snapshotCount === 1 ? "snapshot" : "snapshots"}.`;
 }
 
-async function openSharedFolderPicker() {
+function resetSetupDialogUi() {
+  pendingNewFolderHandle = null;
+  const errEl = byId("library-setup-error");
+  errEl.hidden = true;
+  errEl.textContent = "";
+  byId("library-setup-confirm").hidden = true;
+  byId("library-setup-actions").hidden = false;
+}
+
+function openSharedFolderPicker() {
   libraryStatus.textContent = "";
+  resetSetupDialogUi();
+  const msg = byId("library-setup-message");
+  const pickBtn = byId("library-setup-pick-folder");
+  const importLabel = byId("library-setup-import");
+  const localBtn = byId("library-setup-use-local");
+
   if (typeof window.showDirectoryPicker === "function") {
-    try {
-      const handle = await window.showDirectoryPicker({ mode: "readwrite" });
-      const localBooks = await recentBooks();
-      const result = await readSharedFolderHandle(handle, { localBooks });
-      await applySharedFolderResult(result, "handle", result.rootHandle);
-    } catch (error) {
-      if (error?.name === "AbortError") return;
-      libraryStatus.textContent = error?.message || "Could not open that shared library folder.";
-    }
+    msg.textContent = "Choose an existing Readroom Library v1 folder to open its books, or pick any empty/new folder to create a fresh FreeSpeak library.";
+    pickBtn.textContent = "Open or create library folder";
+    pickBtn.hidden = false;
+    importLabel.hidden = true;
+    localBtn.hidden = false;
+  } else if (isIosDevice) {
+    msg.textContent = "Safari on iPhone and iPad doesn’t allow web apps to connect directly to a live folder. You can build your library right here by importing PDFs or EPUBs from Files, iCloud Drive, or Google Drive—or open a synced Readroom Library v1 folder in Chrome/Edge on desktop or in the FreeSpeak Reader app.";
+    pickBtn.hidden = true;
+    importLabel.hidden = false;
+    localBtn.hidden = true;
   } else {
+    msg.textContent = "This browser doesn’t support writable folder sync directly. You can open an existing library folder read-only (or import PDFs/EPUBs from it), or build your library locally in this browser.";
+    pickBtn.textContent = "Open existing library folder (read-only)";
+    pickBtn.hidden = false;
+    importLabel.hidden = true;
+    localBtn.hidden = false;
+  }
+  setupDialog.showModal();
+}
+
+async function runDirectoryPickerFlow() {
+  resetSetupDialogUi();
+  if (typeof window.showDirectoryPicker !== "function") {
+    setupDialog.close();
     folderFallback.click();
+    return;
+  }
+  const errEl = byId("library-setup-error");
+  try {
+    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+    const info = await inspectFolderHandle(handle);
+    if (info.kind === "existing") {
+      const localBooks = await recentBooks();
+      const result = await readSharedFolderHandle(info.rootHandle, { localBooks });
+      setupDialog.close();
+      await applySharedFolderResult(result, "handle", result.rootHandle);
+    } else if (info.kind === "invalid-marker") {
+      errEl.textContent = `${info.reason} No files were changed.`;
+      errEl.hidden = false;
+    } else {
+      pendingNewFolderHandle = info.selectedHandle;
+      byId("library-setup-confirm-text").textContent =
+        `No FreeSpeak library was found in “${info.folderName}”. Create a new Readroom Library v1 folder inside it?`;
+      byId("library-setup-actions").hidden = true;
+      byId("library-setup-confirm").hidden = false;
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+    errEl.textContent = error?.message || "Could not open that folder.";
+    errEl.hidden = false;
   }
 }
 
@@ -1193,11 +1275,43 @@ byId("history-clear-all").addEventListener("click", async () => {
 
 byId("open-folder-button").addEventListener("click", openSharedFolderPicker);
 byId("hero-open-folder").addEventListener("click", openSharedFolderPicker);
+byId("library-setup-pick-folder").addEventListener("click", runDirectoryPickerFlow);
+byId("library-setup-import").addEventListener("click", () => {
+  localLibraryPrompted = true;
+  setupDialog.close();
+  renderBookList(cachedBooks);
+});
+byId("library-setup-use-local").addEventListener("click", () => {
+  localLibraryPrompted = true;
+  setupDialog.close();
+  renderBookList(cachedBooks);
+});
+byId("library-setup-confirm-cancel").addEventListener("click", resetSetupDialogUi);
+byId("library-setup-confirm-create").addEventListener("click", async () => {
+  if (!pendingNewFolderHandle) return;
+  const errEl = byId("library-setup-error");
+  try {
+    const created = await createSharedLibraryInHandle(pendingNewFolderHandle);
+    const localBooks = await recentBooks();
+    const result = await readSharedFolderHandle(created.rootHandle, { localBooks });
+    resetSetupDialogUi();
+    setupDialog.close();
+    await applySharedFolderResult(result, "handle", created.rootHandle);
+    if (!result.mergedBooks.length) {
+      libraryStatus.textContent = `Created new library “${created.folderName}”. Import your first PDF or EPUB to get started.`;
+    }
+  } catch (error) {
+    resetSetupDialogUi();
+    errEl.textContent = error?.message || "Could not create a new library in that folder.";
+    errEl.hidden = false;
+  }
+});
 byId("shared-sync-button").addEventListener("click", syncCurrentSharedFolder);
 byId("shared-disconnect-button").addEventListener("click", async () => {
   sharedState = null;
   await deleteMeta("sharedFolderHandle").catch(() => {});
   renderSharedBar();
+  renderBookList(cachedBooks);
   libraryStatus.textContent = "Disconnected shared folder. Local copies remain available in this browser.";
 });
 
@@ -1208,7 +1322,12 @@ folderFallback.addEventListener("change", async () => {
   try {
     const localBooks = await recentBooks();
     const result = await readSharedFolderFromFileList(files, { localBooks });
-    await applySharedFolderResult(result, "readonly", null);
+    if (result.kind === "plain-files") {
+      await importFiles(result.plainFiles);
+      libraryStatus.textContent = `Imported PDFs/EPUBs from “${result.folderName}” into your local browser library.`;
+    } else {
+      await applySharedFolderResult(result, "readonly", null);
+    }
   } catch (error) {
     libraryStatus.textContent = error?.message || "Could not read that shared library folder.";
   }

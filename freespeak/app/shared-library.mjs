@@ -293,6 +293,106 @@ async function getOptionalFile(parent, name) {
   }
 }
 
+export async function inspectFolderHandle(selectedHandle) {
+  const directMarker = await getOptionalFile(selectedHandle, "library.json");
+  if (directMarker) {
+    try {
+      const validation = validateLibraryMarker(JSON.parse(await directMarker.text()));
+      if (!validation.valid) {
+        return { kind: "invalid-marker", reason: validation.reason, folderName: selectedHandle.name };
+      }
+      return { kind: "existing", rootHandle: selectedHandle, libraryId: validation.libraryId, folderName: selectedHandle.name };
+    } catch {
+      return { kind: "invalid-marker", reason: "library.json could not be parsed as valid JSON.", folderName: selectedHandle.name };
+    }
+  }
+  const child = await getOptionalDir(selectedHandle, "Readroom Library v1");
+  if (child) {
+    const childMarker = await getOptionalFile(child, "library.json");
+    if (childMarker) {
+      try {
+        const validation = validateLibraryMarker(JSON.parse(await childMarker.text()));
+        if (!validation.valid) {
+          return { kind: "invalid-marker", reason: validation.reason, folderName: child.name };
+        }
+        return { kind: "existing", rootHandle: child, libraryId: validation.libraryId, folderName: child.name };
+      } catch {
+        return { kind: "invalid-marker", reason: "Readroom Library v1/library.json could not be parsed as valid JSON.", folderName: child.name };
+      }
+    }
+  }
+  const plainFiles = [];
+  if (typeof selectedHandle.entries === "function") {
+    try {
+      for await (const [name, handle] of selectedHandle.entries()) {
+        if (handle.kind === "file" && /\.(pdf|epub)$/iu.test(name)) {
+          plainFiles.push({ name, handle });
+        }
+      }
+    } catch {
+      // Ignore listing error and treat as a new folder candidate.
+    }
+  }
+  return { kind: "new", selectedHandle, folderName: selectedHandle.name, plainFileCount: plainFiles.length, plainFiles };
+}
+
+function generateLibraryUuid() {
+  if (typeof crypto?.randomUUID === "function") {
+    return crypto.randomUUID().toLowerCase();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export async function createSharedLibraryInHandle(selectedHandle) {
+  if (typeof selectedHandle.requestPermission === "function") {
+    const perm = await selectedHandle.requestPermission({ mode: "readwrite" });
+    if (perm !== "granted") {
+      throw new Error("Write permission is required to create a new library folder.");
+    }
+  }
+  const targetHandle = String(selectedHandle.name || "").trim().toLowerCase() === "readroom library v1"
+    ? selectedHandle
+    : await selectedHandle.getDirectoryHandle("Readroom Library v1", { create: true });
+
+  const existingMarker = await getOptionalFile(targetHandle, "library.json");
+  if (existingMarker) {
+    throw new Error("A library.json marker already exists in that folder.");
+  }
+
+  const libraryId = generateLibraryUuid();
+  const marker = { schemaVersion: 1, libraryId };
+  const markerHandle = await targetHandle.getFileHandle("library.json", { create: true });
+  const writable = await markerHandle.createWritable();
+  await writable.write(JSON.stringify(marker, null, 2));
+  await writable.close();
+
+  await targetHandle.getDirectoryHandle("books", { create: true });
+  await targetHandle.getDirectoryHandle("devices", { create: true });
+
+  return { rootHandle: targetHandle, folderName: targetHandle.name, libraryId };
+}
+
+export async function writeBookFileToHandle(rootHandle, { id, format, file }) {
+  const ext = format === "epub" ? "epub" : "pdf";
+  const filename = `${id.toLowerCase()}.${ext}`;
+  const booksDir = await rootHandle.getDirectoryHandle("books", { create: true });
+  try {
+    return await booksDir.getFileHandle(filename, { create: false });
+  } catch {
+    // Immutable original does not exist yet — write it now.
+  }
+  const fileHandle = await booksDir.getFileHandle(filename, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(await file.arrayBuffer());
+  await writable.close();
+  return fileHandle;
+}
+
 export async function resolveLibraryRootHandle(selectedHandle) {
   const directMarker = await getOptionalFile(selectedHandle, "library.json");
   if (directMarker) return selectedHandle;
@@ -400,7 +500,13 @@ export async function readSharedFolderFromFileList(fileList, { localBooks = [] }
     /Readroom Library v1\/library\.json$/i.test((file.webkitRelativePath || file.name).replace(/\\/g, "/"))
   ) ?? markerCandidates[0];
   if (!preferredMarker) {
-    throw new Error("No library.json marker was found in that folder.");
+    const plainFiles = files.filter(file => /\.(pdf|epub)$/iu.test(file.name));
+    if (plainFiles.length > 0) {
+      const firstRel = (plainFiles[0].webkitRelativePath || plainFiles[0].name).replace(/\\/g, "/");
+      const folderName = firstRel.includes("/") ? firstRel.split("/")[0] : "Selected folder";
+      return { kind: "plain-files", folderName, plainFiles };
+    }
+    throw new Error("No Readroom Library v1 (library.json) or PDF/EPUB files were found in that folder.");
   }
 
   const markerPath = (preferredMarker.webkitRelativePath || preferredMarker.name).replace(/\\/g, "/");
@@ -438,6 +544,7 @@ export async function readSharedFolderFromFileList(fileList, { localBooks = [] }
 
   const mergedBooks = mergeSnapshots({ localBooks, snapshots, fileEntries });
   return {
+    kind: "existing",
     folderName,
     libraryId: validation.libraryId,
     snapshotCount: snapshots.length,

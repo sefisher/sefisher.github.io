@@ -279,6 +279,39 @@ button:enabled:hover, .import:hover { filter: brightness(1.1); }
   gap: .4rem;
 }
 
+.empty-library-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: .6rem;
+  background: linear-gradient(145deg, #212c1f, var(--surface));
+  border: 1px solid rgba(214, 242, 148, 0.35);
+  border-radius: .95rem;
+  padding: 1.5rem 1.25rem;
+}
+.empty-library-card h2 { margin: 0; font-size: 1.22rem; }
+.empty-library-card p { margin: 0; max-width: 30rem; font-size: .94rem; }
+
+.setup-actions {
+  display: grid;
+  gap: .55rem;
+  margin-top: .85rem;
+}
+.setup-actions form { display: grid; }
+.setup-confirm {
+  margin-top: .85rem;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface-raised);
+}
+.setup-confirm p { margin: 0 0 .7rem; font-size: .93rem; }
+.setup-error {
+  margin: .6rem 0 0;
+  color: var(--danger);
+  font-size: .9rem;
+}
+
 .library-section {
   background: var(--surface);
   border: 1px solid var(--line);

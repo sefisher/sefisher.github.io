@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121611">
 <title>FreeSpeak Reader · Read aloud</title>
-<link rel="stylesheet" href="./style.css?v=freespeak-mvp2">
-<script type="module" src="./app.mjs?v=freespeak-mvp2"></script>
+<link rel="stylesheet" href="./style.css?v=freespeak-mvp3">
+<script type="module" src="./app.mjs?v=freespeak-mvp3"></script>
 </head>
 <body>
 <header>
@@ -71,6 +71,12 @@
         <button id="shared-sync-button" class="secondary" type="button">Sync now</button>
         <button id="shared-disconnect-button" class="secondary" type="button">Disconnect</button>
       </div>
+    </section>
+
+    <section id="empty-library-card" class="empty-library-card" hidden aria-label="Empty library">
+      <h2>Your FreeSpeak library is ready</h2>
+      <p class="muted">This library doesn’t have any books yet. Import your first PDF or EPUB to start listening.</p>
+      <label class="import primary" for="file">Import your first PDF or EPUB</label>
     </section>
 
     <section id="recent" class="library-section" hidden aria-labelledby="recent-title">
@@ -203,6 +209,25 @@
         <button class="primary" type="submit">Save title</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="library-setup-dialog" aria-labelledby="library-setup-title">
+    <h2 id="library-setup-title">Open or create a library</h2>
+    <p id="library-setup-message" class="muted"></p>
+    <p id="library-setup-error" class="setup-error" hidden></p>
+    <div id="library-setup-confirm" class="setup-confirm" hidden>
+      <p id="library-setup-confirm-text"></p>
+      <div class="dialog-actions">
+        <button id="library-setup-confirm-cancel" class="secondary" type="button">Cancel</button>
+        <button id="library-setup-confirm-create" class="primary" type="button">Create new library</button>
+      </div>
+    </div>
+    <div id="library-setup-actions" class="setup-actions">
+      <button id="library-setup-pick-folder" class="primary" type="button">Open or create library folder</button>
+      <label id="library-setup-import" class="import primary" for="file" hidden>Import your first PDF or EPUB</label>
+      <button id="library-setup-use-local" class="secondary" type="button">Use local browser library</button>
+      <form method="dialog"><button class="secondary">Close</button></form>
+    </div>
   </dialog>
 
   <dialog id="history-dialog" class="wide-dialog" aria-labelledby="history-dialog-title">
