@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121611">
+<title>FreeSpeak Reader · Read aloud</title>
+<link rel="stylesheet" href="./style.css?v=freespeak-mvp">
+<script type="module" src="./app.mjs?v=freespeak-mvp"></script>
+</head>
+<body>
+<header>
+  <button id="home-brand" class="brand-button" type="button" aria-label="FreeSpeak Reader Home">
+    <span class="brand-badge" aria-hidden="true">
+      <svg viewBox="0 0 36 36" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12.2 10.6C15.4 7.7 20.6 7.7 23.8 10.6" stroke="#D6F294" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M14.9 13.3C16.6 11.7 19.4 11.7 21.1 13.3" stroke="#D6F294" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M8.5 18.2C8.5 17.5 9.1 17 9.8 17C12.5 17 15.6 17.7 18 19.4C20.4 17.7 23.5 17 26.2 17C26.9 17 27.5 17.5 27.5 18.2V26.2C27.5 26.9 26.9 27.4 26.2 27.3C23.5 26.9 20.4 27.5 18 29.1C15.6 27.5 12.5 26.9 9.8 27.3C9.1 27.4 8.5 26.9 8.5 26.2V18.2Z" fill="#F2F4EE"/>
+        <line x1="18" y1="19.4" x2="18" y2="28.6" stroke="#1D221C" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="brand-wordmark">
+      <span class="brand-top"><span class="brand-free">Free</span><span class="brand-speak">Speak</span></span>
+      <span class="brand-sub">READER</span>
+    </span>
+  </button>
+  <div class="header-actions">
+    <a class="import secondary" href="../" style="text-decoration:none">About app</a>
+    <button id="library-button" class="secondary" type="button" hidden>Library</button>
+    <button id="history-button" class="secondary" type="button">History</button>
+    <button id="open-folder-button" class="secondary" type="button">Open folder</button>
+    <label class="import secondary" for="file">Import</label>
+  </div>
+</header>
+
+<main>
+  <input type="file" id="file" class="visually-hidden" multiple accept=".pdf,.epub,application/pdf,application/epub+zip" aria-label="Import PDF or EPUB files" aria-describedby="status">
+  <input type="file" id="folder-fallback" class="visually-hidden" webkitdirectory directory multiple aria-label="Open Readroom Library v1 folder">
+
+  <p id="status" role="status"></p>
+  <p id="library-status" role="status"></p>
+
+  <section id="intro">
+    <div class="hero">
+      <div class="eyebrow">FREE · OFFLINE-FIRST · PDF &amp; EPUB</div>
+      <h1>Listen to <em>your books.</em></h1>
+      <p class="subtitle">Open your library, listen at your own pace, and keep track of every page and chapter you finish.</p>
+      <div class="hero-actions">
+        <label class="import primary" for="file">Import PDF or EPUB</label>
+        <button id="hero-open-folder" class="secondary" type="button">Open shared folder</button>
+        <button id="bible-mode" class="secondary" type="button" aria-haspopup="dialog">Faith Builder</button>
+      </div>
+    </div>
+
+    <section id="continue-card" class="continue-card" hidden aria-label="Continue reading">
+      <div class="continue-meta">
+        <span class="continue-eyebrow">Continue reading</span>
+        <h2 id="continue-title"></h2>
+        <p id="continue-detail" class="muted"></p>
+        <div class="progress-track" aria-hidden="true"><div id="continue-progress-fill" class="progress-fill"></div></div>
+      </div>
+      <button id="continue-button" class="primary" type="button">Continue</button>
+    </section>
+
+    <section id="shared-bar" class="shared-bar" hidden aria-label="Shared library folder">
+      <div class="shared-info">
+        <strong id="shared-folder-name"></strong>
+        <span id="shared-folder-meta" class="muted"></span>
+      </div>
+      <div class="shared-actions">
+        <button id="shared-sync-button" class="secondary" type="button">Sync now</button>
+        <button id="shared-disconnect-button" class="secondary" type="button">Disconnect</button>
+      </div>
+    </section>
+
+    <section id="recent" class="library-section" hidden aria-labelledby="recent-title">
+      <div class="library-header">
+        <div class="library-title-group">
+          <h2 id="recent-title">Your Library</h2>
+          <span id="library-count" class="count-pill">0</span>
+        </div>
+        <div class="library-controls">
+          <input id="library-search" type="search" placeholder="Search title or author…" aria-label="Search library">
+          <select id="library-sort" aria-label="Sort library">
+            <option value="recent">Recent</option>
+            <option value="title">Title A–Z</option>
+            <option value="author">Author</option>
+          </select>
+        </div>
+      </div>
+      <ul id="recent-list"></ul>
+      <p id="library-empty-filter" class="muted center" hidden>No books match your search.</p>
+    </section>
+
+    <div id="drop" class="drop">
+      <div class="document-icon" aria-hidden="true">▤</div>
+      <strong>Drop PDF or EPUB files here</strong>
+      <span>Import one or more books, or open a <code>Readroom Library v1</code> folder to share progress with iOS and Android.</span>
+    </div>
+
+    <p class="privacy">Books, positions, and reading history stay in this browser profile unless you connect a <strong>Readroom Library v1</strong> folder. Clearing site data can remove locally saved copies.</p>
+  </section>
+
+  <div class="reader-viewport">
+    <section id="reader" hidden aria-label="Reader">
+      <div class="reader-head">
+        <h1 id="title" class="filename"></h1>
+        <p id="book-meta" class="reader-meta muted"></p>
+      </div>
+      <div class="player">
+        <div class="controls">
+          <button id="skip-back" class="secondary icon-btn" type="button" aria-label="Rewind 30 seconds" title="Rewind 30 seconds">↺ 30</button>
+          <button id="previous" class="secondary" type="button" aria-label="Previous page">Prev</button>
+          <button id="play" class="primary" type="button">Play</button>
+          <button id="next" class="secondary" type="button" aria-label="Next page">Next</button>
+          <button id="skip-forward" class="secondary icon-btn" type="button" aria-label="Forward 30 seconds" title="Forward 30 seconds">↻ 30</button>
+        </div>
+        <div class="progress-summary">
+          <div class="progress-track" aria-hidden="true"><div id="reader-progress-fill" class="progress-fill"></div></div>
+          <span id="passage-indicator" class="muted"></span>
+        </div>
+        <div class="player-options">
+          <button id="bible-position" class="secondary" type="button" aria-haspopup="dialog" aria-label="Choose Bible book and chapter" hidden></button>
+          <div class="position" id="document-position">
+            <label for="page" id="position-label">Page</label>
+            <input id="page" type="number" min="1" step="1">
+            <span id="total"></span>
+          </div>
+          <details class="playback-settings">
+            <summary>Playback settings</summary>
+            <div class="settings">
+              <label>Voice<select id="voice" aria-label="Voice"></select></label>
+              <label>Speed
+                <select id="speed">
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.05">1.05×</option>
+                  <option value="1.1">1.1×</option>
+                  <option value="1.15">1.15×</option>
+                  <option value="1.2">1.2×</option>
+                  <option value="1.25">1.25×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="1.75">1.75×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+            </div>
+            <p id="voice-model-info" hidden></p>
+            <label class="toggle" id="auto-turn-setting"><input id="auto-turn" type="checkbox" role="switch" checked> Auto page turn</label>
+            <label class="toggle" id="bible-verse-setting" hidden><input id="read-verse-numbers" type="checkbox" role="switch"> Read verse numbers</label>
+          </details>
+        </div>
+        <div id="bible-modes" hidden aria-label="Bible playback mode" role="group">
+          <button type="button" class="secondary" id="bible-reading" aria-pressed="true">Reading</button>
+          <button type="button" class="secondary" id="bible-memorize" aria-pressed="false">Memorize</button>
+        </div>
+        <div id="memorize-actions" hidden>
+          <span id="verse-selection-count" role="status"></span>
+          <button type="button" class="secondary" id="verse-deselect">Deselect all</button>
+        </div>
+        <p class="seek-hint muted" id="seek-hint">Tap any passage to jump narration there.</p>
+      </div>
+      <article id="transcript" tabindex="0" aria-label="Book text"></article>
+    </section>
+  </div>
+
+  <dialog id="bible-editions" aria-labelledby="bible-editions-title">
+    <h2 id="bible-editions-title">Faith Builder</h2>
+    <div id="bible-edition-list"></div>
+    <hr>
+    <p><a href="https://bible.usccb.org/daily-bible-reading" target="_blank" rel="noopener noreferrer">Daily Mass readings (online, opens in a new tab)</a></p>
+    <p class="muted">Choose <strong>Listen Podcast</strong> on the USCCB website to hear the readings.</p>
+    <form method="dialog"><button class="secondary">Close</button></form>
+  </dialog>
+
+  <dialog id="bible-jump" aria-labelledby="bible-jump-title">
+    <h2 id="bible-jump-title">Go to book and chapter</h2>
+    <form id="bible-jump-form">
+      <label>Book<select id="bible-book"></select></label>
+      <label>Chapter<select id="bible-chapter"></select></label>
+      <div class="dialog-actions">
+        <button class="secondary" id="bible-jump-cancel" type="button">Cancel</button>
+        <button class="primary" type="submit">Go</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="book-manage-dialog" aria-labelledby="book-manage-title">
+    <h2 id="book-manage-title">Manage book</h2>
+    <form id="book-manage-form">
+      <p id="book-manage-meta" class="muted"></p>
+      <label>Display title
+        <input id="book-manage-name" type="text" placeholder="Custom display name">
+      </label>
+      <div class="manage-actions">
+        <button class="secondary" id="book-reset-progress" type="button">Reset progress to start</button>
+        <button class="secondary danger" id="book-delete-local" type="button">Remove local copy</button>
+      </div>
+      <p class="muted small">Removing a local copy keeps your reading history and any shared folder copy.</p>
+      <div class="dialog-actions">
+        <button class="secondary" id="book-manage-cancel" type="button">Cancel</button>
+        <button class="primary" type="submit">Save title</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="history-dialog" class="wide-dialog" aria-labelledby="history-dialog-title">
+    <div class="dialog-header">
+      <h2 id="history-dialog-title">Reading history</h2>
+      <div class="dialog-header-actions">
+        <button id="history-clear-all" class="secondary danger" type="button">Clear all</button>
+        <form method="dialog"><button class="secondary">Close</button></form>
+      </div>
+    </div>
+    <p id="history-empty" class="muted center" hidden>Passages you finish listening to will appear here.</p>
+    <div id="history-groups"></div>
+  </dialog>
+</main>
+</body>
+</html>
