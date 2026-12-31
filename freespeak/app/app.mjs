@@ -206,9 +206,10 @@ function renderBookList(books) {
   byId("recent").hidden = books.length === 0;
   byId("library-empty-filter").hidden = books.length === 0 || visible.length > 0;
 
-  // Continue reading card highlights the most recently active book.
-  const mostRecent = [...books].sort((a, b) =>
-    Math.max(b.openedAt ?? 0, b.updatedAt ?? 0) - Math.max(a.openedAt ?? 0, a.updatedAt ?? 0))[0];
+  // Continue reading card only appears once a book has reading activity.
+  const mostRecent = [...books]
+    .filter(b => (b.openedAt ?? 0) > 0 || (b.updatedAt ?? 0) > 0 || (b.page ?? 0) > 0 || (b.part ?? 0) > 0)
+    .sort((a, b) => Math.max(b.openedAt ?? 0, b.updatedAt ?? 0) - Math.max(a.openedAt ?? 0, a.updatedAt ?? 0))[0];
   const continueCard = byId("continue-card");
   if (mostRecent) {
     continueCard.hidden = false;
